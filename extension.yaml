@@ -1,0 +1,14 @@
+﻿Id: SplashScreen_d8c4f435-2bd2-49d8-98f6-87b1d415934a
+Name: SplashScreen Reforged
+Author: gOOvER (orig. darklinkpower)
+Version: 2.42.0
+Module: SplashScreen.dll
+Type: GenericPlugin
+Icon: icon.png
+Links:
+    - Name: GitHub
+      Url: https://github.com/NiteForge/SplashScreen
+    - Name: Issues
+      Url: https://github.com/NiteForge/SplashScreen/issues
+    - Name: Support
+      Url: https://donate.goover.dev

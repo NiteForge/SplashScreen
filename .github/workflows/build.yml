@@ -1,0 +1,22 @@
+﻿name: Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - name: Build & Pack .pext
+        shell: pwsh
+        run: .\build.ps1 -Pack
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SplashScreen-Reforged-pext
+          path: dist/*.pext

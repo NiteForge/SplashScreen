@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>SplashScreen</AssemblyName>
+    <RootNamespace>SplashScreen</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net462" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="PlayniteSDK" Version="6.9.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Remove="app.xaml" Condition="Exists('app.xaml')" />
+    <ApplicationDefinition Remove="App.xaml" Condition="Exists('App.xaml')" />
+    <Page Remove="Localization\**\*.xaml" />
+    <Page Remove="app.xaml" Condition="Exists('app.xaml')" />
+    <Page Remove="App.xaml" Condition="Exists('App.xaml')" />
+    <None Include="Localization\**\*.xaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="extension.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="icon.png" Condition="Exists('icon.png')" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="icon.ico" Condition="Exists('icon.ico')" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="icon.jpg" Condition="Exists('icon.jpg')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
