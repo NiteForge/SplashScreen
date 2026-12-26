@@ -9,4 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Reforged Edition (`v2.42.0`)**: Extracted into a standalone NiteForge repository with modern SDK-style `net462` build, `build.ps1` local sync & `.pext` packager, GitHub Actions CI, and NiteForge Reforged branding.
-- Preserved full MIT license attribution to original author `darklinkpower` and original Playnite Extension ID (`SplashScreen_d8c4f435-2bd2-49d8-98f6-87b1d415934a`) for seamless drop-in compatibility.
+### Fixed
+- **Dual-Monitor Fix (#541)**: Positioned borderless splash windows on Playnite's active monitor before maximizing so splash screens no longer jump to Monitor 1 on multi-monitor setups.
+- **Cross-Thread WPF `MediaElement` Crash**: Moved `MediaEnded`/`MediaFailed` event unsubscription from the `ActivateGlobalProgress` background thread back onto the UI thread.
+- **Null-Safety, Deadlock Prevention & Cleanup**: Guarded `SkipSplash` and `SplashWindowClosed` against null references, added a 3-minute safety timeout on `videoWaitHandle.WaitOne()`, released mouse capture on close, and added `Dispose()` to stop timers and dispose `EventWaitHandle`.
+
+### Removed
+- Removed 12 unused/dead files (`SplashScreen.sln`, `app.xaml`, and unused `Shared/PluginsCommon` utilities & native P/Invokes).

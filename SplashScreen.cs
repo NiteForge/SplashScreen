@@ -213,20 +213,58 @@ namespace SplashScreen
             return modeSplashSettings.EnableBackgroundImage;
         }
 
-        private void ActivateSplashWindow(Window currentSplashWindow)
+        private void ActivateSplashWindow(Window splashWindow)
         {
-            // activate splash window from UI thread
-            Application.Current.Dispatcher.Invoke(
-                () =>
+            if (splashWindow == null) return;
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                try
                 {
-                    currentSplashWindow.Activate();
-                    currentSplashWindow.CaptureMouse();
+                    if (splashWindow.IsLoaded)
+                    {
+                        splashWindow.Activate();
+                        splashWindow.CaptureMouse();
+                    }
                 }
-            );
+                catch { }
+            });
+        }
+
+        private static Window CreateBorderlessSplashWindow(object content)
+        {
+            var win = new Window
+            {
+                WindowStyle = WindowStyle.None,
+                ResizeMode = ResizeMode.NoResize,
+                WindowState = WindowState.Normal,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Content = content,
+                Topmost = true
+            };
+
+            // Dual-monitor fix (#541): place window on Playnite's active monitor before maximizing
+            var mainWin = Application.Current?.MainWindow;
+            if (mainWin != null)
+            {
+                win.Left = mainWin.Left + 20;
+                win.Top = mainWin.Top + 20;
+            }
+            else
+            {
+                win.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            return win;
         }
         
         private void SkipSplash(object sender, EventArgs e)
         {
+            if (currentSplashWindow == null)
+            {
+                videoWaitHandle.Set();
+                return;
+            }
+
             if (currentSplashWindow.Content is SplashScreenVideo)
             {
                 videoWaitHandle.Set();
@@ -239,23 +277,12 @@ namespace SplashScreen
 
         private void CreateSplashVideoWindow(bool showSplashImage, string videoPath, string splashImagePath, string logoPath, GeneralSplashSettings generalSplashSettings, ModeSplashSettings modeSplashSettings)
         {
-            // Mutes Playnite Background music to make sure its not playing when video or splash screen image
-            // is active and prevents music not stopping when game is already running
             MuteBackgroundMusic();
             timerCloseWindow.Stop();
             currentSplashWindow?.Close();
 
             var content = new SplashScreenVideo(videoPath);
-            currentSplashWindow = new Window
-            {
-                WindowStyle = WindowStyle.None,
-                ResizeMode = ResizeMode.NoResize,
-                WindowState = WindowState.Maximized,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                Content = content,
-                // Window is set to topmost to make sure another window won't show over it
-                Topmost = true
-            };
+            currentSplashWindow = CreateBorderlessSplashWindow(content);
 
             currentSplashWindow.Closed += SplashWindowClosed;
             content.VideoPlayer.MediaEnded += VideoPlayer_MediaEnded;
@@ -264,21 +291,21 @@ namespace SplashScreen
             currentSplashWindow.MouseDown += SkipSplash;
 
             currentSplashWindow.Show();
+            currentSplashWindow.WindowState = WindowState.Maximized;
 
-            // To wait until the video stops playing, a progress dialog is used
-            // to make Playnite wait in a non locking way and without sleeping the whole
-            // application
             videoWaitHandle.Reset();
             PlayniteApi.Dialogs.ActivateGlobalProgress((_) =>
             {
                 ActivateSplashWindow(currentSplashWindow);
-                videoWaitHandle.WaitOne();
-                content.VideoPlayer.MediaEnded -= VideoPlayer_MediaEnded;
-                content.VideoPlayer.MediaFailed -= VideoPlayer_MediaFailed;
+                videoWaitHandle.WaitOne(TimeSpan.FromMinutes(3));
                 logger.Debug("videoWaitHandle.WaitOne() passed");
             }, new GlobalProgressOptions(string.Empty) { IsIndeterminate = false });
 
-            if (showSplashImage)
+            // Unhook WPF MediaElement events safely on UI thread (never from background thread)
+            content.VideoPlayer.MediaEnded -= VideoPlayer_MediaEnded;
+            content.VideoPlayer.MediaFailed -= VideoPlayer_MediaFailed;
+
+            if (showSplashImage && currentSplashWindow != null)
             {
                 currentSplashWindow.Content = new SplashScreenImage { DataContext = new SplashScreenImageViewModel(generalSplashSettings, splashImagePath, logoPath) };
                 PlayniteApi.Dialogs.ActivateGlobalProgress((a) =>
@@ -314,28 +341,19 @@ namespace SplashScreen
 
         private void CreateSplashImageWindow(string splashImagePath, string logoPath, GeneralSplashSettings generalSplashSettings, ModeSplashSettings modeSplashSettings)
         {
-            // Mutes Playnite Background music to make sure its not playing when video or splash screen image
-            // is active and prevents music not stopping when game is already running
             timerCloseWindow.Stop();
 
             currentSplashWindow?.Close();
             MuteBackgroundMusic();
-            currentSplashWindow = new Window
-            {
-                WindowStyle = WindowStyle.None,
-                ResizeMode = ResizeMode.NoResize,
-                WindowState = WindowState.Maximized,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                Content = new SplashScreenImage { DataContext = new SplashScreenImageViewModel(generalSplashSettings, splashImagePath, logoPath) },
-                // Window is set to topmost to make sure another window won't show over it
-                Topmost = true
-            };
+            currentSplashWindow = CreateBorderlessSplashWindow(
+                new SplashScreenImage { DataContext = new SplashScreenImageViewModel(generalSplashSettings, splashImagePath, logoPath) });
 
             currentSplashWindow.Closed += SplashWindowClosed;
             currentSplashWindow.KeyDown += SkipSplash;
             currentSplashWindow.MouseDown += SkipSplash;
             
             currentSplashWindow.Show();
+            currentSplashWindow.WindowState = WindowState.Maximized;
             
             PlayniteApi.Dialogs.ActivateGlobalProgress((a) =>
             {
@@ -349,9 +367,6 @@ namespace SplashScreen
                 timerCloseWindow.Start();
             }
 
-            // The window topmost property is set to false after a small time to make sure
-            // Playnite does not restore itself over the created window after the method ends
-            // and it starts launching the game
             timerWindowRemoveTopMost.Stop();
             timerWindowRemoveTopMost.Start();
         }
@@ -359,11 +374,26 @@ namespace SplashScreen
         private void SplashWindowClosed(object sender, EventArgs e)
         {
             timerCloseWindow.Stop();
+            timerWindowRemoveTopMost.Stop();
             videoWaitHandle.Set();
-            currentSplashWindow.Closed -= SplashWindowClosed;
-            currentSplashWindow.KeyDown -= SkipSplash;
-            currentSplashWindow.MouseDown -= SkipSplash;
+            if (sender is Window win)
+            {
+                try { win.ReleaseMouseCapture(); } catch { }
+                win.Closed -= SplashWindowClosed;
+                win.KeyDown -= SkipSplash;
+                win.MouseDown -= SkipSplash;
+            }
             currentSplashWindow = null;
+        }
+
+        public override void Dispose()
+        {
+            timerCloseWindow.Stop();
+            timerWindowRemoveTopMost.Stop();
+            videoWaitHandle.Set();
+            try { currentSplashWindow?.Close(); } catch { }
+            videoWaitHandle.Dispose();
+            base.Dispose();
         }
 
         private string GetSplashVideoPath(Game game, ModeSplashSettings modeSplashSettings)
